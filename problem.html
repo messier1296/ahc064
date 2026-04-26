@@ -1,0 +1,96 @@
+<section>
+<h3>Story</h3><p>An urgent request has arrived from Takahashi Railway in the AtCoder Kingdom. They want your help rearranging the railcars in the freight terminal for the simultaneous departures the next morning.</p>
+<p>In the freight terminal, several tracks for departing trains (departure tracks) are lined up, and railcars are placed on them.
+In addition, the same number of tracks for temporarily storing railcars (siding tracks) are provided at the tail end of the departure tracks.
+By moving railcars appropriately between the departure tracks and the siding tracks, the goal is to arrange the railcars on each departure track in the prescribed order.</p>
+<p><img src="https://img.atcoder.jp/ahc064/fLqO0Ras_1en.gif" width="400"></img></p>
+<p>When performing multiple moves simultaneously, if the routes connecting departure tracks and siding tracks intersect, the railcars block each other's paths. Therefore, the moves performed at the same time must be chosen so that their routes do not intersect.</p>
+<p>For Takahashi Railway, arrange all railcars in the prescribed order in as few steps as possible.</p>
+</section>
+</div>
+
+<div class="part">
+<section>
+<h3>Problem Statement</h3><p>There are <var>R</var> departure tracks arranged in the freight terminal, and <var>R</var> siding tracks are placed on the side opposite to the exits of the departure tracks.
+The departure tracks and the siding tracks are numbered <var>0,1,\ldots,R-1</var> from left to right.
+Hereafter, for a departure track, the end on the exit side is called the "front", and the opposite end is called the "rear". For a siding track, the end closer to the departure tracks is called the "front", and the opposite end is called the "rear".</p>
+<p>Every departure track is connected by rails to every siding track, and railcars can be moved between departure tracks and siding tracks.
+Each departure track has a capacity of 15 railcars, and each siding track has a capacity of 20 railcars. Any move that would exceed these capacities is prohibited.</p>
+<p>Initially, each departure track contains 10 railcars.
+Each railcar is assigned a unique ID from <var>0,\ldots,10R-1</var>, and the ID of the railcar placed at the <var>c</var>-th position from the front of departure track <var>r</var> is <var>Y_{r,c}</var>. All siding tracks are empty.
+By moving railcars between departure tracks and siding tracks, the goal is to arrange, for each departure track <var>r</var>, the railcars with IDs <var>10r, 10r+1, \ldots, 10r+9</var> in this order from the front.</p>
+<p>In each turn, you may perform <strong>multiple moves simultaneously</strong> from the following two types of moves. Each move handles <var>k</var> consecutive railcars (<var>k \ge 1</var>), and their order is preserved.</p>
+<ul>
+<li>(type = 0) Take <var>k</var> consecutive railcars from the rear of departure track <var>i</var> and attach them to the front of siding track <var>j</var>.</li>
+<li>(type = 1) Take <var>k</var> consecutive railcars from the front of siding track <var>j</var> and attach them to the rear of departure track <var>i</var>.</li>
+</ul>
+<p><img src="https://img.atcoder.jp/ahc064/fLqO0Ras_2en.png" width="800"></img></p>
+<p>To ensure safe train operations, the moves performed in the same turn must be chosen so that their routes do not intersect, regardless of direction. That is, the following two conditions must be satisfied.</p>
+<ul>
+<li>A departure track or siding track must not be used more than once in the same turn.</li>
+<li>If a move between departure track <var>i_1</var> and siding track <var>j_1</var>, and a move between departure track <var>i_2</var> and siding track <var>j_2</var> are performed simultaneously, then if <var>i_1 &lt; i_2</var>, it must hold that <var>j_1 &lt; j_2</var>.</li>
+</ul>
+<p>You may perform at most 4000 turns of moves.</p>
+</section>
+</div>
+
+<div class="part">
+<section>
+<h3>Scoring</h3><p>Let <var>T</var> be the number of turns in the output sequence of moves.</p>
+<p>If all departure tracks exactly match the target configuration, the score is <var>100R + 4000 - T</var>.</p>
+<p>Otherwise, the score is the sum of the following points over each railcar placed on the departure tracks in the final state (at most <var>10R</var> railcars).</p>
+<ul>
+<li>1 point if the railcar is placed on the correct departure track</li>
+<li>An additional 9 points if its position from the front is also correct</li>
+</ul>
+<p>If the number of turns exceeds 4000, or if the output violates the non-intersection constraint or the capacity constraint of any track, the submission is judged as <span class='label label-warning' data-toggle='tooltip' data-placement='top' title="Wrong Answer">WA</span>.</p>
+<p>There are <var>150</var> test cases, and the score of a submission is the total score for each test case.
+If your submission produces an illegal output or exceeds the time limit for some test cases, the submission itself will be judged as <span class='label label-warning' data-toggle='tooltip' data-placement='top' title="Wrong Answer">WA</span> or <span class='label label-warning' data-toggle='tooltip' data-placement='top' title="Time Limit Exceeded">TLE</span> , and the score of the submission will be zero.
+The highest score obtained during the contest will determine the final ranking, and there will be no system test after the contest.
+If more than one participant gets the same score, they will be ranked in the same place regardless of the submission time.</p>
+</section>
+</div>
+
+<hr />
+<div class="io-style">
+<div class="part">
+<section>
+<h3>Input</h3><p>The input is given from Standard Input in the following format:</p>
+<pre><var>R</var>
+<var>Y_{0,0}</var> <var>\cdots</var> <var>Y_{0,9}</var>
+<var>\vdots</var>
+<var>Y_{R-1,0}</var> <var>\cdots</var> <var>Y_{R-1,9}</var>
+</pre>
+<ul>
+<li>In every test case, <var>R = 10</var>.</li>
+<li><var>Y_{r,c}</var> is the ID of the railcar placed at the <var>c</var>-th position from the front of departure track <var>r</var> in the initial state (<var>0 \leq c &lt; 10</var>).</li>
+<li><var>Y_{r,c}</var> contains each of <var>0,\ldots,10R-1</var> exactly once.</li>
+</ul>
+</section>
+</div>
+
+<div class="part">
+<section>
+<h3>Output</h3><p>Print the sequence of moves to Standard Output in the following format:</p>
+<pre><var>T</var>
+<var>K_0</var>
+<var>\mathrm{type}</var> <var>i</var> <var>j</var> <var>k</var>
+<var>\vdots</var>
+<var>\mathrm{type}</var> <var>i</var> <var>j</var> <var>k</var>
+<var>\vdots</var>
+<var>K_{T-1}</var>
+<var>\mathrm{type}</var> <var>i</var> <var>j</var> <var>k</var>
+<var>\vdots</var>
+<var>\mathrm{type}</var> <var>i</var> <var>j</var> <var>k</var>
+</pre>
+<p>Here, <var>T</var> is the number of turns in which moves are performed (<var>T \leq 4000</var>).
+After printing <var>T</var>, for each turn <var>t = 0, 1, \cdots, T-1</var>, print the following in this order.</p>
+<ul>
+<li>First, print the number of moves performed in that turn, <var>K_t</var>, on a single line (<var>1 \leq K_t \leq R</var>).</li>
+<li>Then, print each of the moves performed in that turn on the following <var>K_t</var> lines in the format <code>type i j k</code> (<var>\mathrm{type} \in \{0,1\}</var>, <var>0 \leq i,j &lt; R</var>, <var>k \geq 1</var>).<ul>
+<li>If <var>\mathrm{type} = 0</var>, take <var>k</var> railcars from the rear of departure track <var>i</var> and attach them to the front of siding track <var>j</var>.</li>
+<li>If <var>\mathrm{type} = 1</var>, take <var>k</var> railcars from the front of siding track <var>j</var> and attach them to the rear of departure track <var>i</var>.</li>
+</ul>
+</li>
+</ul>
+<p><a href="https://img.atcoder.jp/ahc064/fLqO0Ras.html?lang=en&seed=0&output=sample">Show example</a></p>

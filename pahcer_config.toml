@@ -1,0 +1,60 @@
+[general]
+version = "0.3.1"
+
+[problem]
+problem_name = "ahc064"
+objective = "Max"
+score_regex = '(?m)^\s*Score\s*=\s*(?P<score>\d+)\s*$'
+
+[test]
+start_seed = 0
+end_seed = 100
+threads = 0
+out_dir = "./pahcer"
+
+# ==============================
+#         COMPILE STEPS
+# ==============================
+
+# Compile user's program
+[[test.compile_steps]]
+program = "cargo"
+args = ["build", "--release"]
+
+# Remove the old binary
+[[test.compile_steps]]
+program = "rm"
+args = ["-f", "./ahc064"]
+
+# Move the compiled binary to the current directory
+[[test.compile_steps]]
+program = "mv"
+args = ["./target/release/ahc064", "./ahc064"]
+
+# ==============================
+#           TEST STEPS
+# ==============================
+
+# Run the user's program
+[[test.test_steps]]
+program = "./ahc064"
+args = []
+stdin = "./tools/in/{SEED04}.txt"
+stdout = "./tools/out/{SEED04}.txt"
+stderr = "./tools/err/{SEED04}.txt"
+measure_time = true
+
+# Run the visualizer to calculate the score
+[[test.test_steps]]
+program = "cargo"
+args = [
+    "run",
+    "--bin",
+    "vis",
+    "--release",
+    "./in/{SEED04}.txt",
+    "./out/{SEED04}.txt",
+]
+current_dir = "./tools"
+measure_time = false
+
