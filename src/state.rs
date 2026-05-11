@@ -1,11 +1,12 @@
-use std::i16;
-
 use crate::io::Input;
 
 static DEPARTURE_LIMIT: usize = 15;
 static TEMPORARY_LIMIT: usize = 20;
 static LINE_NUMBER: usize = 10;
 static TRAIN_NUMBER: usize = 100;
+
+static NEXT_BOUNOUS: i32 = 2; // 次の番号の列車と隣接したら加点
+static PLACE_BOUNOUS: i32 = 1; // 次の番号の列車に一手かけると隣接できるときに加点
 
 pub struct State {
     departure: Vec<Vec<u8>>,
@@ -38,95 +39,129 @@ impl State {
             is_top_place,
         }
     }
-    fn evaluate(&self) -> i16 {
+    fn evaluate(&self) -> i32 {
         let mut score = 0;
-        score += self.is_next_train.iter().filter(|&&x| x).count() as i16;
-        score += self.is_top_place.iter().filter(|&&x| x).count() as i16;
+        score += self.is_next_train.iter().filter(|&&x| x).count() as i32 * NEXT_BOUNOUS;
+        score += self.is_top_place.iter().filter(|&&x| x).count() as i32 * NEXT_BOUNOUS;
+        for d in self.departure.iter() {
+            for t in self.temporary.iter() {
+                if d[0] + 1 == t[0] || d[0] == t[0] + 1 {
+                    score += PLACE_BOUNOUS;
+                }
+            }
+        }
         score
     }
-    fn select_next_turn_action(self) {
+    fn select_next_turn_action(&self) -> Option<Vec<Action>> {
+        // dp[i][j] 移動元をi列目までから,移動先をj列目までから選んだときの最も効率のいい移動
         let mut dp = [[Node::new(); LINE_NUMBER + 1]; LINE_NUMBER + 1];
         dp[0][0].score = self.evaluate();
         for i in 0..10usize {
             for j in 0..10usize {
                 if i < LINE_NUMBER {
-                    relax(&mut dp, (i, j), (i + 1, j), 0, None);
+                    relax(&mut dp, (i, j), (i + 1, j), 0, None, self);
                 }
                 if j < LINE_NUMBER {
-                    relax(&mut dp, (i, j), (i, j + 1), 0, None);
+                    relax(&mut dp, (i, j), (i, j + 1), 0, None, self);
                 }
 
                 for k in 1..=self.departure[i].len() {
                     let action = Action::ToTemporary(i, j, k);
-                    let diff = match self.eval_action(action) {
+                    let diff = match self.eval_action(action, dp[i][j]) {
                         Ok(rec) => rec,
                         Err(()) => continue,
                     };
-                    relax(&mut dp, (i, j), (i + 1, j + 1), diff, Some(action));
+                    relax(&mut dp, (i, j), (i + 1, j + 1), diff, Some(action), self);
                 }
                 for k in 1..=self.temporary[j].len() {
                     let action = Action::ToDeparture(j, i, k);
-                    let diff = match self.eval_action(action) {
+                    let diff = match self.eval_action(action, dp[i][j]) {
                         Ok(rec) => rec,
                         Err(()) => continue,
                     };
-                    relax(&mut dp, (i, j), (i + 1, j + 1), diff, Some(action));
+                    relax(&mut dp, (i, j), (i + 1, j + 1), diff, Some(action), self);
                 }
             }
         }
+        let mut ans = vec![];
+        let mut pi = LINE_NUMBER;
+        let mut pj = LINE_NUMBER;
+        while let Some(prev) = dp[pi][pj].prev {
+            if let Some(action) = prev.action {
+                ans.push(action);
+            }
+            pi = prev.pi;
+            pj = prev.pj;
+        }
+        ans.reverse();
+        Some(ans)
     }
     // action一回でのスコアの差分を返す関数
-    fn eval_action(&self, action: Action) -> Result<i16, ()> {
+    fn eval_action(&self, action: Action, node: Node) -> Result<i32, ()> {
         let mut diff = 0;
         match action {
             Action::ToTemporary(from, to, len) => {
                 let dep_len = self.departure[from].len();
                 if dep_len < len || self.temporary[to].len() + len > TEMPORARY_LIMIT {
-                    Err(())
-                } else {
-                    if let (Some(&a), Some(&b)) =
-                        (self.departure[from].last(), self.temporary[to].first())
-                    {
-                        if a + 1 == b && a % 10 != 9 {
-                            diff += 1;
-                        }
-                    }
-                    if dep_len > len {
-                        let a = self.departure[from][dep_len - len - 1];
-                        let b = self.departure[from][dep_len - len];
-                        if a + 1 == b && a % 10 != 9 {
-                            diff -= 1;
-                        }
-                    } else if self.is_top_place[from] {
-                        diff -= 1;
-                    }
-                    Ok(diff)
+                    return Err(());
                 }
+                if let (Some(&a), Some(&b)) =
+                    (self.departure[from].last(), self.temporary[to].first())
+                    && a + 1 == b
+                    && a % 10 != 9
+                {
+                    diff += NEXT_BOUNOUS - PLACE_BOUNOUS;
+                }
+                if dep_len > len {
+                    let a = self.departure[from][dep_len - len - 1];
+                    let b = self.departure[from][dep_len - len];
+                    if a + 1 == b && a % 10 != 9 {
+                        diff -= NEXT_BOUNOUS;
+                    }
+                } else if self.is_top_place[from] {
+                    diff -= NEXT_BOUNOUS;
+                }
+                let top = self.departure[from][len - 1];
+                for (i, dep) in node.top_dep.iter().enumerate() {
+                    if (i != from && dep.abs_diff(top) == 1)
+                        || (dep_len != len && top.abs_diff(self.departure[from][len]) == 1)
+                    {
+                        diff += PLACE_BOUNOUS;
+                    }
+                }
+                Ok(diff)
             }
             Action::ToDeparture(from, to, len) => {
                 let tmp_len = self.temporary[from].len();
                 if tmp_len < len || self.departure[to].len() + len > DEPARTURE_LIMIT {
-                    Err(())
-                } else {
-                    if let (Some(&a), Some(&b)) =
-                        (self.departure[to].last(), self.temporary[from].first())
-                    {
-                        if a + 1 == b && a % 10 != 9 {
-                            diff += 1;
-                        }
-                    }
-                    if tmp_len > len {
-                        let a = self.temporary[from][len - 1];
-                        let b = self.temporary[from][len];
-                        if a + 1 == b && a % 10 != 9 {
-                            diff -= 1;
-                        }
-                    }
-                    if self.departure[to].is_empty() && self.temporary[from][0] == (to * 10) as u8 {
-                        diff += 1;
-                    }
-                    Ok(diff)
+                    return Err(());
                 }
+                if let (Some(&a), Some(&b)) =
+                    (self.departure[to].last(), self.temporary[from].first())
+                    && a + 1 == b
+                    && a % 10 != 9
+                {
+                    diff += NEXT_BOUNOUS;
+                }
+                if tmp_len > len {
+                    let a = self.temporary[from][len - 1];
+                    let b = self.temporary[from][len];
+                    if a + 1 == b && a % 10 != 9 {
+                        diff -= NEXT_BOUNOUS;
+                    }
+                }
+                if self.departure[to].is_empty() && self.temporary[from][0] == (to * 10) as u8 {
+                    diff += NEXT_BOUNOUS;
+                }
+                let top = self.temporary[from][len - 1];
+                for (i, temp) in node.top_tmp.iter().enumerate() {
+                    if (i != from && temp.abs_diff(top) == 1)
+                        || (tmp_len != len && top.abs_diff(self.temporary[from][len]) == 1)
+                    {
+                        diff += PLACE_BOUNOUS;
+                    }
+                }
+                Ok(diff)
             }
         }
     }
@@ -141,15 +176,19 @@ struct Prev {
 
 #[derive(Clone, Copy)]
 struct Node {
-    score: i16,
+    score: i32,
     prev: Option<Prev>,
+    top_tmp: [u8; LINE_NUMBER],
+    top_dep: [u8; LINE_NUMBER],
 }
 
 impl Node {
     fn new() -> Self {
         Self {
-            score: i16::MIN,
+            score: i32::MIN,
             prev: None,
+            top_tmp: [0; LINE_NUMBER],
+            top_dep: [0; LINE_NUMBER],
         }
     }
 }
@@ -163,8 +202,9 @@ fn relax(
     dp: &mut [[Node; LINE_NUMBER + 1]; LINE_NUMBER + 1],
     from: (usize, usize),
     to: (usize, usize),
-    diff: i16,
+    diff: i32,
     action: Option<Action>,
+    state: &State,
 ) {
     let (ni, nj) = to;
     let new_score = dp[from.0][from.1].score + diff;
@@ -176,5 +216,27 @@ fn relax(
             pj: from.1,
             action,
         });
+        dp[ni][nj].top_dep = dp[from.0][from.1].top_dep;
+        dp[ni][nj].top_tmp = dp[from.0][from.1].top_tmp;
+        match action {
+            Some(Action::ToDeparture(from, to, len)) => {
+                if state.temporary[from].len() == len {
+                    dp[ni][nj].top_tmp[from] = TRAIN_NUMBER as u8;
+                } else {
+                    dp[ni][nj].top_tmp[from] = state.temporary[from][len]
+                }
+                dp[ni][nj].top_dep[to] = state.departure[to][len];
+            }
+            Some(Action::ToTemporary(from, to, len)) => {
+                if state.temporary[to].len() == len {
+                    dp[ni][nj].top_tmp[to] = TRAIN_NUMBER as u8;
+                } else {
+                    dp[ni][nj].top_tmp[to] = state.temporary[to][len]
+                }
+                dp[ni][nj].top_dep[from] = TRAIN_NUMBER as u8;
+                dp[ni][nj].top_dep[from] = state.departure[from][len];
+            }
+            None => {}
+        }
     }
 }
