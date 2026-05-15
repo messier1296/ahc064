@@ -4,7 +4,6 @@ static DEPARTURE_LIMIT: usize = 15;
 static TEMPORARY_LIMIT: usize = 20;
 static LINE_NUMBER: usize = 10;
 static TRAIN_NUMBER: usize = 100;
-
 static NEXT_BOUNOUS: i32 = 2; // 次の番号の列車と隣接したら加点
 static PLACE_BOUNOUS: i32 = 1; // 次の番号の列車に一手かけると隣接できるときに加点
 
@@ -162,6 +161,34 @@ impl State {
                     }
                 }
                 Ok(diff)
+            }
+        }
+    }
+    fn apply_actions(&mut self, actions: Vec<Action>) {
+        for &action in actions.iter() {
+            match action {
+                Action::ToDeparture(from, to, len) => {
+                    self.departure[to].extend(self.temporary[from].drain(..len));
+                }
+                Action::ToTemporary(from, to, len) => {
+                    let start = self.departure[from].len() - len;
+                    let moved: Vec<_> = self.departure[from].drain(start..).collect();
+                    self.temporary[to].splice(0..0, moved);
+                }
+            }
+        }
+    }
+    fn rebuild_eval_cache(&mut self) {
+        self.is_next_train = [false; TRAIN_NUMBER];
+        self.is_top_place = [false; LINE_NUMBER];
+
+        for (i, line) in self.departure.iter().enumerate() {
+            if line.first() == Some(&((i * 10) as u8)) {
+                for w in line.windows(2) {
+                    if w[0] + 1 == w[1] && w[0] % 10 != 9 {
+                        self.is_next_train[w[0] as usize] = true;
+                    }
+                }
             }
         }
     }
